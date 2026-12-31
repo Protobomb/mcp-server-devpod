@@ -855,8 +855,11 @@ func registerDevPodHandlers(server *mcp.Server) {
 	})
 }
 
-// Helper function to parse text workspace list output
-func parseTextWorkspaceList(output string) map[string]interface{} {
+// parseTextWorkspaceList parses the text (non-JSON) workspace list output of
+// `devpod list` and returns the bare slice of workspaces. The caller is
+// responsible for wrapping it under the "workspaces" key, so the JSON and text
+// code paths return an identical flat shape.
+func parseTextWorkspaceList(output string) []map[string]string {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	workspaces := []map[string]string{}
 
@@ -878,13 +881,14 @@ func parseTextWorkspaceList(output string) map[string]interface{} {
 		}
 	}
 
-	return map[string]interface{}{
-		"workspaces": workspaces,
-	}
+	return workspaces
 }
 
-// Helper function to parse text provider list output
-func parseTextProviderList(output string) map[string]interface{} {
+// parseTextProviderList parses the text (non-JSON) provider list output of
+// `devpod provider list` and returns the bare slice of providers. The caller is
+// responsible for wrapping it under the "providers" key, so the JSON and text
+// code paths return an identical flat shape.
+func parseTextProviderList(output string) []map[string]string {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	providers := []map[string]string{}
 
@@ -905,9 +909,7 @@ func parseTextProviderList(output string) map[string]interface{} {
 		}
 	}
 
-	return map[string]interface{}{
-		"providers": providers,
-	}
+	return providers
 }
 
 // setupMessageHandler sets up the message handler for HTTP-based transports
