@@ -468,6 +468,22 @@ func registerMCPHandlers(server *mcp.Server) {
 	})
 }
 
+// toolExecutionError builds a tools/call result that reports a tool execution
+// error (input validation, API, or business-logic failure) per MCP spec
+// 2026-07-28: such errors are returned with isError:true so the model can
+// self-correct and retry, rather than as JSON-RPC protocol errors.
+func toolExecutionError(message string) map[string]interface{} {
+	return map[string]interface{}{
+		"content": []map[string]interface{}{
+			{
+				"type": "text",
+				"text": message,
+			},
+		},
+		"isError": true,
+	}
+}
+
 func registerDevPodHandlers(server *mcp.Server) {
 	log.Printf("Registering DevPod handlers")
 	fmt.Fprintf(os.Stderr, "Registering DevPod handlers\n")
@@ -808,7 +824,7 @@ func registerDevPodHandlers(server *mcp.Server) {
 		if callParams.Name == "echo" {
 			message, ok := callParams.Arguments["message"].(string)
 			if !ok {
-				return nil, mcp.NewInvalidParamsError("Missing or invalid 'message' parameter for echo tool")
+				return toolExecutionError("Missing or invalid 'message' parameter for echo tool"), nil
 			}
 			return map[string]interface{}{
 				"content": []map[string]interface{}{
@@ -832,10 +848,14 @@ func registerDevPodHandlers(server *mcp.Server) {
 			return nil, mcp.NewInvalidParamsError("Failed to marshal tool arguments")
 		}
 
-		// Call the handler
+		// Call the handler. Per MCP spec 2026-07-28 (Error Handling), tool
+		// execution errors — input validation, API, and business-logic failures
+		// — are reported in the tool result with isError:true so the model can
+		// self-correct, rather than as JSON-RPC protocol errors. Only unknown
+		// tools and malformed requests (handled above) remain protocol errors.
 		result, err := handler(ctx, argsBytes)
 		if err != nil {
-			return nil, err
+			return toolExecutionError(err.Error()), nil
 		}
 
 		// Wrap the result in the expected ToolsCallResult format.
