@@ -522,7 +522,6 @@ func registerDevPodHandlers(server *mcp.Server) {
 			}
 			log.Printf("DEBUG: devpod_listWorkspaces returning text-parsed result: %v", result)
 			fmt.Fprintf(os.Stderr, "DEBUG: devpod_listWorkspaces returning text-parsed result: %v\n", result)
-			fmt.Printf("RESPONSE: devpod_listWorkspaces text-parsed result: %v\n", result)
 			return result, nil
 		}
 
@@ -531,7 +530,6 @@ func registerDevPodHandlers(server *mcp.Server) {
 		}
 		log.Printf("DEBUG: devpod_listWorkspaces returning JSON-parsed result: %v", result)
 		fmt.Fprintf(os.Stderr, "DEBUG: devpod_listWorkspaces returning JSON-parsed result: %v\n", result)
-		fmt.Printf("RESPONSE: devpod_listWorkspaces result: %v\n", result)
 		return result, nil
 	})
 
@@ -687,7 +685,6 @@ func registerDevPodHandlers(server *mcp.Server) {
 			}
 			log.Printf("DEBUG: devpod_listProviders returning text-parsed result: %v", result)
 			fmt.Fprintf(os.Stderr, "DEBUG: devpod_listProviders returning text-parsed result: %v\n", result)
-			fmt.Printf("RESPONSE: devpod_listProviders text-parsed result: %v\n", result)
 			return result, nil
 		}
 
@@ -696,7 +693,6 @@ func registerDevPodHandlers(server *mcp.Server) {
 		}
 		log.Printf("DEBUG: devpod_listProviders returning JSON-parsed result: %v", result)
 		fmt.Fprintf(os.Stderr, "DEBUG: devpod_listProviders returning JSON-parsed result: %v\n", result)
-		fmt.Printf("RESPONSE: devpod_listProviders result: %v\n", result)
 		return result, nil
 	})
 
@@ -745,7 +741,6 @@ func registerDevPodHandlers(server *mcp.Server) {
 
 		log.Printf("DEBUG: devpod_addProvider returning result: %v", result)
 		fmt.Fprintf(os.Stderr, "DEBUG: devpod_addProvider returning result: %v\n", result)
-		fmt.Printf("RESPONSE: devpod_addProvider result: %v\n", result)
 		return result, nil
 	})
 
@@ -863,20 +858,30 @@ func registerDevPodHandlers(server *mcp.Server) {
 			return toolExecutionError(err.Error()), nil
 		}
 
-		// Wrap the result in the expected ToolsCallResult format
+		// Wrap the result in the expected ToolsCallResult format.
+		// Serialize the handler result as JSON so models receive well-formed,
+		// deterministic output instead of Go's %v map formatting.
+		resultText, merr := json.Marshal(result)
+		if merr != nil {
+			// Defensive fallback; handler results are JSON-serializable.
+			resultText = []byte(fmt.Sprintf("%v", result))
+		}
 		return map[string]interface{}{
 			"content": []map[string]interface{}{
 				{
 					"type": "text",
-					"text": fmt.Sprintf("%v", result),
+					"text": string(resultText),
 				},
 			},
 		}, nil
 	})
 }
 
-// Helper function to parse text workspace list output
-func parseTextWorkspaceList(output string) map[string]interface{} {
+// parseTextWorkspaceList parses the text (non-JSON) workspace list output of
+// `devpod list` and returns the bare slice of workspaces. The caller is
+// responsible for wrapping it under the "workspaces" key, so the JSON and text
+// code paths return an identical flat shape.
+func parseTextWorkspaceList(output string) []map[string]string {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	workspaces := []map[string]string{}
 
@@ -898,13 +903,14 @@ func parseTextWorkspaceList(output string) map[string]interface{} {
 		}
 	}
 
-	return map[string]interface{}{
-		"workspaces": workspaces,
-	}
+	return workspaces
 }
 
-// Helper function to parse text provider list output
-func parseTextProviderList(output string) map[string]interface{} {
+// parseTextProviderList parses the text (non-JSON) provider list output of
+// `devpod provider list` and returns the bare slice of providers. The caller is
+// responsible for wrapping it under the "providers" key, so the JSON and text
+// code paths return an identical flat shape.
+func parseTextProviderList(output string) []map[string]string {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	providers := []map[string]string{}
 
@@ -925,9 +931,7 @@ func parseTextProviderList(output string) map[string]interface{} {
 		}
 	}
 
-	return map[string]interface{}{
-		"providers": providers,
-	}
+	return providers
 }
 
 // setupMessageHandler sets up the message handler for HTTP-based transports
