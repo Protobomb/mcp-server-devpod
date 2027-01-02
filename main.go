@@ -838,12 +838,19 @@ func registerDevPodHandlers(server *mcp.Server) {
 			return nil, err
 		}
 
-		// Wrap the result in the expected ToolsCallResult format
+		// Wrap the result in the expected ToolsCallResult format.
+		// Serialize the handler result as JSON so models receive well-formed,
+		// deterministic output instead of Go's %v map formatting.
+		resultText, merr := json.Marshal(result)
+		if merr != nil {
+			// Defensive fallback; handler results are JSON-serializable.
+			resultText = []byte(fmt.Sprintf("%v", result))
+		}
 		return map[string]interface{}{
 			"content": []map[string]interface{}{
 				{
 					"type": "text",
-					"text": fmt.Sprintf("%v", result),
+					"text": string(resultText),
 				},
 			},
 		}, nil
