@@ -10,12 +10,7 @@ func TestParseTextWorkspaceList(t *testing.T) {
 test1   Running   docker
 test2   Stopped   kubernetes`
 
-	result := parseTextWorkspaceList(testOutput)
-	workspaces, ok := result["workspaces"].([]map[string]string)
-	if !ok {
-		t.Fatal("Expected workspaces to be []map[string]string")
-	}
-
+	workspaces := parseTextWorkspaceList(testOutput)
 	if len(workspaces) != 2 {
 		t.Errorf("Expected 2 workspaces, got %d", len(workspaces))
 	}
@@ -31,12 +26,7 @@ func TestParseTextProviderList(t *testing.T) {
 docker       v0.1.0
 kubernetes   v0.2.0`
 
-	result := parseTextProviderList(testOutput)
-	providers, ok := result["providers"].([]map[string]string)
-	if !ok {
-		t.Fatal("Expected providers to be []map[string]string")
-	}
-
+	providers := parseTextProviderList(testOutput)
 	if len(providers) != 2 {
 		t.Errorf("Expected 2 providers, got %d", len(providers))
 	}
